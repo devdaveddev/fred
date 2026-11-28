@@ -24,6 +24,21 @@ cd /web
 node server.js &
 WEB=$!
 
+# Keep-alive: Render's free plan sleeps a service after 15 minutes without inbound traffic, and GitHub's
+# scheduled pings run hours apart. Pinging our own public URL every 10 minutes goes through Render's edge,
+# so it counts as traffic. (One always-on service uses ~720 of the free 750 instance hours a month.)
+# Set KEEPALIVE=off to disable; KEEPALIVE_URL overrides the address.
+KA_URL="${KEEPALIVE_URL:-${RENDER_EXTERNAL_URL:+$RENDER_EXTERNAL_URL/api/health}}"
+if [ "${KEEPALIVE:-on}" != "off" ] && [ -n "$KA_URL" ]; then
+  echo "Keep-alive: pinging $KA_URL every 10 minutes"
+  ( sleep 120
+    while true; do
+      python -c "import sys,urllib.request as u; u.urlopen(sys.argv[1], timeout=60).read()" "$KA_URL" >/dev/null 2>&1 \
+        || echo "keep-alive ping failed" >&2
+      sleep 600
+    done ) &
+fi
+
 trap 'kill $API $WEB 2>/dev/null' TERM INT
 # exit as soon as either process stops
 while kill -0 $API 2>/dev/null && kill -0 $WEB 2>/dev/null; do sleep 2; done
