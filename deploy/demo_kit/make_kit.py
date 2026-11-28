@@ -263,6 +263,8 @@ for i in range(12):
         plan[PAY_ACC[d]] = tot
     for acct, amt in plan.items():
         plan_rows.append((acct, m, round(amt, 2)))
+    for drv, v in (("new_customers", 10), ("arpa_new", 1050), ("revenue_churn", 0.011), ("net_expansion", 0.004)):
+        plan_rows.append((f"Driver: {drv}", m, v))
 
 # ------------------------------------------------------------------ usage (weekly) and feedback
 usage = []
@@ -324,7 +326,7 @@ write("04_team_roster.csv", ["name", "title", "department", "location", "start_d
                              "loaded_factor"],
       [(p["name"], p["title"], p["department"], p["location"], p["start_date"], p["end_date"] or "",
         p["salary_annual"], p["loaded_factor"]) for p in roster])
-write("05_budget_fy2026.csv", ["account", "month", "amount"], [(a, m.strftime("%Y-%m"), f"{v:.2f}") for a, m, v in plan_rows])
+write("05_budget_fy2026.csv", ["account", "month", "amount"], [(a, m.strftime("%Y-%m"), f"{v:g}" if a.startswith("Driver") else f"{v:.2f}") for a, m, v in plan_rows])
 write("06_hiring_plan.csv", ["role", "department", "location", "planned_start", "salary_annual"],
       [(r, d, loc, s.strftime("%Y-%m"), sal) for r, d, loc, s, sal in hiring_plan])
 write("07_ad_spend.csv", ["date", "channel", "amount"], [(d, c, f"{a:.2f}") for d, c, a in spend_rows])

@@ -8,6 +8,8 @@ Rules that keep real data honest:
 """
 from __future__ import annotations
 
+import re
+
 import json
 import uuid
 from collections import defaultdict
@@ -245,7 +247,26 @@ def _plan(conn: Connection, tid: str, fiscal_year: int | None = None) -> dict | 
     return dict(r) if r else None
 
 
+# Optional rows in the budget CSV that state the revenue plan's drivers, so the revenue gap can be split by cause.
+DRIVERS = {"new_customers": "new_customers", "new_customers_per_month": "new_customers", "arpa_new": "arpa_new",
+           "arpa_of_new_customers": "arpa_new", "new_customer_mrr": "arpa_new", "revenue_churn": "revenue_churn",
+           "monthly_revenue_churn": "revenue_churn", "net_expansion": "net_expansion",
+           "monthly_net_expansion": "net_expansion"}
+
+
+def _driver_key(account: str) -> str | None:
+    k = re.sub(r"^(plan\s+)?driver\s*:\s*", "", account.strip().lower())
+    return DRIVERS.get(re.sub(r"[^a-z]+", "_", k).strip("_"))
+
+
 def write_budget(conn: Connection, tid: str, rows: list[dict]) -> dict:
+    drivers: dict = defaultdict(dict)
+    for r in [r for r in rows if _driver_key(r["account"])]:
+        key, v = _driver_key(r["account"]), float(r["amount"])
+        if key in ("revenue_churn", "net_expansion") and abs(v) > 1:
+            v /= 100  # written as a percentage
+        drivers[r["month"]][key] = v
+    rows = [r for r in rows if not _driver_key(r["account"])]
     by_year = defaultdict(int)
     for r in rows:
         by_year[r["month"].year] += 1
@@ -272,8 +293,18 @@ def write_budget(conn: Connection, tid: str, rows: list[dict]) -> dict:
     conn.execute(text("DELETE FROM plan_line WHERE plan_id = :p"), {"p": pid})
     conn.execute(text("INSERT INTO plan_line (tenant_id, plan_id, month, account, amount) VALUES (:t, :p, :m, :a, :v)"),
                  [{"t": tid, "p": pid, "m": m, "a": a, "v": round(v, 2)} for (m, a), v in lines.items()])
+    conn.execute(text("DELETE FROM plan_driver WHERE plan_id = :p"), {"p": pid})
+    full = {m: d for m, d in drivers.items() if m.year == fy and len(d) == 4}
+    if full:
+        conn.execute(text("""INSERT INTO plan_driver (tenant_id, plan_id, month, new_customers, arpa_new, revenue_churn,
+                                                      net_expansion) VALUES (:t, :p, :m, :n, :a, :c, :e)"""),
+                     [{"t": tid, "p": pid, "m": m, "n": d["new_customers"], "a": d["arpa_new"], "c": d["revenue_churn"],
+                       "e": d["net_expansion"]} for m, d in sorted(full.items())])
     rebuild_plan_payroll(conn, tid)
-    return {"plan": f"FY{fy}", "lines": len(lines), "unmatched_accounts": sorted(unmatched)}
+    out = {"plan": f"FY{fy}", "lines": len(lines), "unmatched_accounts": sorted(unmatched)}
+    if full:
+        out["driver_months"] = len(full)
+    return out
 
 
 def write_hiring_plan(conn: Connection, tid: str, hires: list[dict]) -> dict:

@@ -284,7 +284,7 @@ export interface Bva {
     new_customers: { actual: number; plan: number };
     revenue_churn: { actual: number; plan: number };
     net_expansion: { actual: number; plan: number };
-  };
+  } | null;
   payroll: {
     departments: Record<string, { plan: number; actual: number; variance: number; components: Record<string, number>;
       headcount_plan: number; headcount_actual: number }>;

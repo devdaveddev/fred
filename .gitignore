@@ -9,3 +9,4 @@ node_modules/
 next-env.d.ts
 .playwright-mcp/
 .neon
+deploy/demo_video/out/

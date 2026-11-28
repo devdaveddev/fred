@@ -67,7 +67,14 @@ def evaluate(y: np.ndarray, p: np.ndarray) -> dict[str, float]:
 
 
 def fit_time_split(X: pd.DataFrame, y: np.ndarray, t: pd.Series, test_frac: float = 0.25):
-    """Train on the past, test on the most recent slice (no look-ahead), then refit on everything."""
+    """Train on the past, test on the most recent slice (no look-ahead), then refit on everything.
+
+    Rows are put in a canonical order first (time, then features, then label): calibration folds and early
+    stopping depend on row order, and row ids differ between workspaces, so the same data must train the same way.
+    """
+    key = X.reset_index(drop=True).assign(_t=pd.to_datetime(t).to_numpy(), _y=y)
+    order = key.sort_values(["_t", *X.columns, "_y"], kind="mergesort").index.to_numpy()
+    X, y, t = X.iloc[order], np.asarray(y)[order], t.iloc[order]
     cut = t.quantile(1 - test_frac)
     tr, te = (t < cut).to_numpy(), (t >= cut).to_numpy()
     m = _model().fit(X[tr], y[tr])

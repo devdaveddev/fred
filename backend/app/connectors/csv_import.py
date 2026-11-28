@@ -28,7 +28,8 @@ TEMPLATES = {
                                                                "end_date", "salary_annual", "loaded_factor"],
                 "help": "From Gusto, Rippling or Deel. Departments: Sales, Marketing, Customer Success, Engineering, Product, G&A."},
     "budget": {"label": "Annual budget", "columns": ["account", "month", "amount"],
-               "help": "Your approved plan, by account and month. Wide format (one column per month) also works."},
+               "help": "Your approved plan, by account and month. Wide format (one column per month) also works. Optional rows "
+                       "'Driver: new_customers', 'arpa_new', 'revenue_churn', 'net_expansion' split the revenue gap by cause."},
     "hiring_plan": {"label": "Hiring plan", "columns": ["role", "department", "location", "planned_start", "salary_annual"],
                     "help": "Planned hires in the budget year. Makes payroll variances explainable person by person."},
     "spend": {"label": "Ad spend by channel", "columns": ["date", "channel", "amount"],

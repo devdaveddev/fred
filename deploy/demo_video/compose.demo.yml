@@ -1,0 +1,16 @@
+# Recording overlay: Fred's email goes to the local demo inbox (deploy/demo_video/helper.py).
+#   docker compose -f docker-compose.yml -f deploy/demo_video/compose.demo.yml up -d api worker
+services:
+  api:
+    environment:
+      SMTP_HOST: fred-demo-helper
+      SMTP_PORT: "1025"
+      SMTP_TLS: none
+      SMTP_FROM: "Fred <crew@fred.local>"
+      PUBLIC_URL: http://localhost:8080
+  worker:
+    environment:
+      SMTP_HOST: fred-demo-helper
+      SMTP_PORT: "1025"
+      SMTP_TLS: none
+      SMTP_FROM: "Fred <crew@fred.local>"

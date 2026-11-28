@@ -17,7 +17,7 @@ function Var({ v, favorable, material, rid }: { v: number; favorable: boolean; m
   return rid ? <button className="value-link" onClick={() => open(rid)} title="Receipt">{body}</button> : body;
 }
 
-function Waterfall({ b }: { b: Bva["revenue_bridge"] }) {
+function Waterfall({ b }: { b: NonNullable<Bva["revenue_bridge"]> }) {
   const parts: [string, number][] = [
     ["New-logo volume", b.ytd.volume], ["New-logo price", b.ytd.price], ["Churn", b.ytd.churn], ["Expansion", b.ytd.expansion],
   ];
@@ -136,7 +136,10 @@ export function FinanceView({ d }: { d: Bva }) {
       <div className="two" style={{ marginTop: 16 }}>
         <div className="card pad">
           <h3>Revenue bridge, year to date <MethodBadge kind="rule" /></h3>
-          <Waterfall b={d.revenue_bridge} />
+          {d.revenue_bridge ? <Waterfall b={d.revenue_bridge} /> : (
+            <p className="note">Add the plan&apos;s revenue drivers (new customers, price of a new customer, churn, expansion) to
+              the budget to split this gap by cause. Until then Fred reports the variance, not a guess at why.</p>
+          )}
         </div>
         <div className="card pad">
           <h3>Payroll by department, year to date <MethodBadge kind="rule" /></h3>

@@ -114,3 +114,30 @@ def test_crm_leads_csv_rejects_unknown_status():
 
     with pytest.raises(csv_import.ImportProblem, match="open, won or lost"):
         csv_import.leads("created_at,company,status\n2026-01-01,X,maybe\n")
+
+
+def test_budget_driver_rows_are_recognised_and_parsed():
+    from app.connectors.pipeline import _driver_key
+    csv = ("account,month,amount\n4000 Subscription revenue,2026-01,186499.32\nDriver: new_customers,2026-01,10\n"
+           "Driver: arpa_new,2026-01,1050\nPlan driver: Revenue churn,2026-01,1.1\nnet_expansion,2026-01,0.004\n")
+    rows = ci.budget(csv)
+    keys = [_driver_key(r["account"]) for r in rows]
+    assert keys == [None, "new_customers", "arpa_new", "revenue_churn", "net_expansion"]
+    assert [r["amount"] for r in rows[1:]] == [10, 1050, 1.1, 0.004]
+    assert _driver_key("Hosting (AWS)") is None and _driver_key("Customer churn costs") is None
+
+
+def test_models_train_the_same_whatever_the_row_order():
+    import numpy as np
+    import pandas as pd
+
+    from app.ml.common import fit_time_split
+    rng = np.random.default_rng(1)
+    X = pd.DataFrame({"a": rng.normal(size=400), "b": rng.integers(0, 5, 400)})
+    y = (X["a"] + rng.normal(size=400) > 0.3).astype(int).to_numpy()
+    t = pd.Series(pd.date_range("2025-01-01", periods=400, freq="D"))
+    m1, met1, *_ = fit_time_split(X, y, t)
+    perm = rng.permutation(400)
+    m2, met2, *_ = fit_time_split(X.iloc[perm].reset_index(drop=True), y[perm], t.iloc[perm].reset_index(drop=True))
+    assert met1 == met2
+    assert np.allclose(m1.predict_proba(X)[:, 1], m2.predict_proba(X)[:, 1])
